@@ -5,7 +5,7 @@ function Find-LlamaCppReleaseAsset {
     $release = Invoke-WebJson -Uri 'https://api.github.com/repos/ggml-org/llama.cpp/releases/latest'
     $assets = @($release.assets)
     $ranked = $assets | Where-Object {
-        $_.name -match 'win|windows' -and $_.name -match '\.(zip|7z)$'
+        $_.name -match '^llama-.+-bin-win-.+\.zip$'
     } | ForEach-Object {
         $score = 0
         if ($PreferCuda -and $_.name -match 'cuda|cu[0-9]+') { $score += 100 }
