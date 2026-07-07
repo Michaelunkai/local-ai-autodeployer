@@ -76,6 +76,7 @@ Invoke-Step -Name 'Remove LocalAI AutoDeployer firewall rules' -Action {
         }
         & netsh advfirewall firewall delete rule name="$name" | Out-Null
     }
+    & netsh advfirewall firewall delete rule name="LocalAI AutoDeployer TCP 8080" | Out-Null
 }
 
 Invoke-Step -Name 'Restore pre-install active power scheme when rollback evidence exists' -Action {
@@ -97,6 +98,18 @@ Invoke-Step -Name 'Delete all generated project state, downloads, runtime, model
         if (Test-Path -LiteralPath $target) {
             Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop
         }
+    }
+    Get-ChildItem -LiteralPath $root -Recurse -Force -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like '*.partial' -or $_.Name -like '*.tmp' -or $_.Name -like '*.download' } |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+}
+
+Invoke-Step -Name 'Verify cleanup left no generated payload folders' -Action {
+    $leftovers = @('state','runtime','models','downloads','reports','logs') |
+        ForEach-Object { Join-Path $root $_ } |
+        Where-Object { Test-Path -LiteralPath $_ }
+    if ($leftovers) {
+        throw ("Cleanup leftovers remain: {0}" -f ($leftovers -join ', '))
     }
 }
 

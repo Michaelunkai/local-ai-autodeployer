@@ -22,7 +22,7 @@ Import-Module (Join-Path $root 'src\Validation.psm1') -Force
 function Write-FinalManifest {
     Clear-Host
     Write-Host (Join-Path $root 'Install-Or-Update-LocalAI.ps1')
-    Write-Host (Join-Path $root 'Start-LocalAI.ps1')
+    Write-Host (Join-Path $root 'Open-LocalAIInteractive.ps1')
 }
 
 try {

@@ -13,7 +13,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "F:\study\AI_ML\AI_and_M
 ## Start Existing Runtime
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "F:\study\AI_ML\AI_and_Machine_Learning\Artificial_Intelligence\inference\windows\local-ai-autodeployer\Start-LocalAI.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "F:\study\AI_ML\AI_and_Machine_Learning\Artificial_Intelligence\inference\windows\local-ai-autodeployer\Open-LocalAIInteractive.ps1"
 ```
 
 ## Safe Checks

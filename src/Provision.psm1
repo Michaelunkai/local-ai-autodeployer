@@ -9,7 +9,17 @@ function Get-DownloadFile {
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
     if (Test-Path -LiteralPath $OutFile) { return $OutFile }
     Write-Log "Downloading $Url"
-    Invoke-WebRequest -Uri $Url -OutFile $OutFile -UseBasicParsing -TimeoutSec 0
+    $tmp = "$OutFile.partial"
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
+    $client = New-Object System.Net.WebClient
+    try {
+        $client.Headers.Add('User-Agent', 'local-ai-autodeployer/1.0 PowerShell5 Windows')
+        $client.DownloadFile($Url, $tmp)
+        Move-Item -LiteralPath $tmp -Destination $OutFile -Force
+    } finally {
+        $client.Dispose()
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    }
     return $OutFile
 }
 
