@@ -61,6 +61,17 @@ function Enable-LocalAIPerformanceMode {
     param([switch]$SkipMutation)
     if ($SkipMutation) { return [pscustomobject]@{ Mutated = $false; Reason = 'SkipMutation' } }
     $before = & powercfg /getactivescheme 2>$null
+    $root = Get-ProjectRoot
+    Save-Json -InputObject ([pscustomobject]@{
+        Timestamp = (Get-Date).ToString('o')
+        ActiveSchemeBefore = $before
+        MutatedSettings = @(
+            @{ Sub = 'SUB_PROCESSOR'; Setting = 'PROCTHROTTLEMIN'; Value = 100 },
+            @{ Sub = 'SUB_PROCESSOR'; Setting = 'PROCTHROTTLEMAX'; Value = 100 },
+            @{ Sub = 'SUB_PROCESSOR'; Setting = 'SYSCOOLPOL'; Value = 1 },
+            @{ Sub = 'SUB_PCIEXPRESS'; Setting = 'ASPM'; Value = 0 }
+        )
+    }) -Path (Join-Path $root 'state\power-rollback.json')
     & powercfg /setactive SCHEME_MIN | Out-Null
     $settings = @(
         @{ Sub = 'SUB_PROCESSOR'; Setting = 'PROCTHROTTLEMIN'; Value = 100 },

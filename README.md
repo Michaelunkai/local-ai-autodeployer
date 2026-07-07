@@ -26,6 +26,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "F:\study\AI_ML\AI_and_M
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "F:\study\AI_ML\AI_and_Machine_Learning\Artificial_Intelligence\inference\windows\local-ai-autodeployer\Test-LocalAI.ps1" -DiscoveryOnly -NoNetworkMutation
 ```
 
+## Full Cleanup
+
+Run from an elevated Windows PowerShell 5.1 session:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "F:\study\AI_ML\AI_and_Machine_Learning\Artificial_Intelligence\inference\windows\local-ai-autodeployer\Undo-LocalAIAutodeployer.ps1"
+```
+
 ## Notes
 
 - The project is self-contained under this folder and does not use global package managers.
