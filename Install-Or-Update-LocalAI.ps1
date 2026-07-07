@@ -53,7 +53,7 @@ try {
     Enable-LocalAIFirewallRule -Port $Port -SkipMutation:$SkipMutation | Out-Null
 
     $backendRelease = Find-LlamaCppReleaseAsset -PreferCuda:($hardware.NvidiaGpu -ne $null)
-    $candidates = Find-HuggingFaceGgufCandidates -Limit 30
+    $candidates = Find-HuggingFaceGgufCandidates -Limit 100
     Save-Json -InputObject ([pscustomobject]@{ Backend = $backendRelease; Candidates = $candidates }) -Path (Join-Path $root 'state\discovery-latest.json')
 
     if ($DiscoveryOnly) {

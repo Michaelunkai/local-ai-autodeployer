@@ -3,11 +3,17 @@ Set-StrictMode -Version 2.0
 function Get-DownloadFile {
     param(
         [Parameter(Mandatory=$true)][string]$Url,
-        [Parameter(Mandatory=$true)][string]$OutFile
+        [Parameter(Mandatory=$true)][string]$OutFile,
+        [int64]$ExpectedBytes = 0
     )
     $dir = Split-Path -Parent $OutFile
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
-    if (Test-Path -LiteralPath $OutFile) { return $OutFile }
+    if (Test-Path -LiteralPath $OutFile) {
+        if ($ExpectedBytes -le 0 -or (Get-Item -LiteralPath $OutFile).Length -eq $ExpectedBytes) {
+            return $OutFile
+        }
+        Remove-Item -LiteralPath $OutFile -Force
+    }
     Write-Log "Downloading $Url"
     $tmp = "$OutFile.partial"
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
@@ -15,6 +21,12 @@ function Get-DownloadFile {
     try {
         $client.Headers.Add('User-Agent', 'local-ai-autodeployer/1.0 PowerShell5 Windows')
         $client.DownloadFile($Url, $tmp)
+        if ($ExpectedBytes -gt 0) {
+            $actual = (Get-Item -LiteralPath $tmp).Length
+            if ($actual -ne $ExpectedBytes) {
+                throw "Downloaded byte count mismatch for $Url. Expected $ExpectedBytes bytes, got $actual bytes."
+            }
+        }
         Move-Item -LiteralPath $tmp -Destination $OutFile -Force
     } finally {
         $client.Dispose()
@@ -51,7 +63,7 @@ function Install-Backend {
     $root = Get-ProjectRoot
     $safe = ConvertTo-SafeFileName -Text $ReleaseAsset.AssetName
     $archive = Join-Path $root ("downloads\{0}" -f $safe)
-    Get-DownloadFile -Url $ReleaseAsset.DownloadUrl -OutFile $archive | Out-Null
+    Get-DownloadFile -Url $ReleaseAsset.DownloadUrl -OutFile $archive -ExpectedBytes ([int64]$ReleaseAsset.Size) | Out-Null
     $dest = Join-Path $root ('runtime\llama-cpp-' + (ConvertTo-SafeFileName -Text $ReleaseAsset.ReleaseTag))
     $exe = Expand-BackendArchive -Archive $archive -Destination $dest
     return [pscustomobject]@{
@@ -68,7 +80,7 @@ function Install-Model {
     $name = ConvertTo-SafeFileName -Text ((Split-Path -Leaf $ModelSelection.FilePath))
     $folder = Join-Path $root ('models\' + (ConvertTo-SafeFileName -Text $ModelSelection.ModelId))
     $out = Join-Path $folder $name
-    Get-DownloadFile -Url $ModelSelection.DownloadUrl -OutFile $out | Out-Null
+    Get-DownloadFile -Url $ModelSelection.DownloadUrl -OutFile $out -ExpectedBytes ([int64]$ModelSelection.Size) | Out-Null
     return [pscustomobject]@{
         ModelPath = $out
         Sha256 = Get-FileSha256 -Path $out

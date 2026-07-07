@@ -26,17 +26,17 @@ function Find-LlamaCppReleaseAsset {
 
 function Find-HuggingFaceGgufCandidates {
     param([int]$Limit = 40)
-    $queries = @(
-        'gguf',
-        'gguf text-generation',
-        'gguf instruct',
-        'gguf coding',
-        'gguf reasoning'
+    $uris = @(
+        'https://huggingface.co/api/models?filter=gguf&sort=downloads&direction=-1&limit={0}&full=true' -f ([math]::Max($Limit, 100)),
+        'https://huggingface.co/api/models?search={0}&sort=downloads&direction=-1&limit={1}&full=true' -f [uri]::EscapeDataString('gguf'), $Limit,
+        'https://huggingface.co/api/models?search={0}&sort=downloads&direction=-1&limit={1}&full=true' -f [uri]::EscapeDataString('gguf text-generation'), $Limit,
+        'https://huggingface.co/api/models?search={0}&sort=downloads&direction=-1&limit={1}&full=true' -f [uri]::EscapeDataString('gguf instruct'), $Limit,
+        'https://huggingface.co/api/models?search={0}&sort=downloads&direction=-1&limit={1}&full=true' -f [uri]::EscapeDataString('gguf coding'), $Limit,
+        'https://huggingface.co/api/models?search={0}&sort=downloads&direction=-1&limit={1}&full=true' -f [uri]::EscapeDataString('gguf reasoning'), $Limit
     )
     $seen = @{}
     $items = @()
-    foreach ($q in $queries) {
-        $uri = 'https://huggingface.co/api/models?search={0}&sort=downloads&direction=-1&limit={1}&full=true' -f [uri]::EscapeDataString($q), $Limit
+    foreach ($uri in $uris) {
         try {
             $response = Invoke-WebJson -Uri $uri
             $models = @()
@@ -57,32 +57,41 @@ function Find-HuggingFaceGgufCandidates {
                 $models = @($response)
             }
             foreach ($m in $models) {
-                if (-not $m.modelId -or $seen.ContainsKey($m.modelId)) { continue }
-                $seen[$m.modelId] = $true
-                $tags = @($m.tags)
-                if ((($tags -join ' ') + ' ' + [string]$m.modelId) -notmatch 'gguf') { continue }
-                $pipeline = [string]$m.pipeline_tag
-                $downloads = if ($m.downloads) { [int64]$m.downloads } else { 0 }
-                $likes = if ($m.likes) { [int64]$m.likes } else { 0 }
-                $last = if ($m.lastModified) { [datetime]$m.lastModified } else { [datetime]'1970-01-01' }
-                $score = [double]$downloads + ([double]$likes * 1000)
-                if ($pipeline -match 'text-generation') { $score += 50000 }
-                $tagText = ($tags -join ' ')
-                if ($tagText -match 'instruct|instruction') { $score += 150000 }
-                if ($tagText -match 'reason|thinking') { $score += 150000 }
-                if ($tagText -match 'coding|code') { $score += 125000 }
-                if ($tagText -match 'function-calling|tool') { $score += 100000 }
-                if ($tagText -match 'conversational|chat') { $score += 75000 }
-                if ($tagText -match 'embedding') { $score -= 500000 }
-                $score += [math]::Max(0, 365 - ((Get-Date) - $last).TotalDays) * 100
-                $items += [pscustomobject]@{
-                    ModelId = $m.modelId
-                    LastModified = $last.ToString('o')
-                    Downloads = $downloads
-                    Likes = $likes
-                    Tags = $tags
-                    Pipeline = $pipeline
-                    Score = [math]::Round($score, 2)
+                try {
+                    if (-not $m.modelId -or $seen.ContainsKey($m.modelId)) { continue }
+                    $seen[$m.modelId] = $true
+                    $tags = @($m.tags)
+                    if ((($tags -join ' ') + ' ' + [string]$m.modelId) -notmatch 'gguf') { continue }
+                    $pipeline = ''
+                    if ($m.PSObject.Properties.Name -contains 'pipeline_tag') {
+                        $pipeline = [string]$m.pipeline_tag
+                    }
+                    $tagText = ($tags -join ' ')
+                    $identityText = (($tagText + ' ' + [string]$m.modelId + ' ' + $pipeline)).ToLowerInvariant()
+                    if ($identityText -match 'embedding|embed|sentence-similarity|feature-extraction|rerank|classification|fill-mask|stable-diffusion|whisper|tts|image-to-text|text-to-image') { continue }
+                    $downloads = if ($m.PSObject.Properties.Name -contains 'downloads' -and $m.downloads) { [int64]$m.downloads } else { 0 }
+                    $likes = if ($m.PSObject.Properties.Name -contains 'likes' -and $m.likes) { [int64]$m.likes } else { 0 }
+                    $last = if ($m.PSObject.Properties.Name -contains 'lastModified' -and $m.lastModified) { [datetime]$m.lastModified } else { [datetime]'1970-01-01' }
+                    $score = [double]$downloads + ([double]$likes * 1000)
+                    if ($pipeline -match 'text-generation') { $score += 50000 }
+                    if ($tagText -match 'instruct|instruction') { $score += 150000 }
+                    if ($tagText -match 'reason|thinking') { $score += 150000 }
+                    if ($tagText -match 'coding|code') { $score += 125000 }
+                    if ($tagText -match 'function-calling|tool') { $score += 100000 }
+                    if ($tagText -match 'conversational|chat') { $score += 75000 }
+                    if ($tagText -match 'embedding') { $score -= 500000 }
+                    $score += [math]::Max(0, 365 - ((Get-Date) - $last).TotalDays) * 100
+                    $items += [pscustomobject]@{
+                        ModelId = $m.modelId
+                        LastModified = $last.ToString('o')
+                        Downloads = $downloads
+                        Likes = $likes
+                        Tags = $tags
+                        Pipeline = $pipeline
+                        Score = [math]::Round($score, 2)
+                    }
+                } catch {
+                    Write-Log -Level 'WARN' -Message ("Skipping malformed Hugging Face model metadata for {0}: {1}" -f $m.modelId, $_.Exception.Message)
                 }
             }
         } catch {}
