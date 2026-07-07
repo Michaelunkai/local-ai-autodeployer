@@ -59,7 +59,7 @@ function New-RuntimeConfig {
         '--ubatch-size', '128'
     )
     if ($hasGpu) {
-        $args += @('--n-gpu-layers', '999', '--flash-attn')
+        $args += @('--n-gpu-layers', '999', '--flash-attn', 'auto')
     }
     return [pscustomobject]@{
         BackendExe = $BackendExe

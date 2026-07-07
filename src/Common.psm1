@@ -1,7 +1,7 @@
 Set-StrictMode -Version 2.0
 
 function Get-ProjectRoot {
-    $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $root = Split-Path -Parent $PSScriptRoot
     return (Resolve-Path -LiteralPath $root).Path
 }
 

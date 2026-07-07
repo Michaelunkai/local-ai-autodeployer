@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$SystemPrompt = 'You are a concise local AI assistant running on this Windows machine.',
+    [string]$Once,
     [int]$MaxTokens = 512,
     [double]$Temperature = 0.2
 )
@@ -26,7 +27,25 @@ try {
         Assert-PortAvailable -Port $port | Out-Null
         $proc = Start-LocalAIServerProcess -RuntimeConfig $config
         $serverStartedHere = $true
-        Wait-LocalAIHealth -Port $port -TimeoutSec 180 | Out-Null
+        Wait-LocalAIHealth -Port $port -TimeoutSec 180 -Process $proc | Out-Null
+    }
+
+    if ($Once) {
+        $payload = @{
+            model = 'local'
+            messages = @(
+                @{ role = 'system'; content = $SystemPrompt },
+                @{ role = 'user'; content = $Once }
+            )
+            max_tokens = $MaxTokens
+            temperature = $Temperature
+            stream = $false
+        } | ConvertTo-Json -Depth 12
+        $response = Invoke-RestMethod -Uri ("http://127.0.0.1:{0}/v1/chat/completions" -f $port) -Method Post -Body $payload -ContentType 'application/json' -UseBasicParsing -TimeoutSec 300
+        $text = [string]$response.choices[0].message.content
+        if ([string]::IsNullOrWhiteSpace($text)) { throw 'Interactive one-shot test returned empty content.' }
+        Write-Host $text
+        return
     }
 
     Clear-Host

@@ -61,17 +61,42 @@ try {
         exit 0
     }
 
-    $modelSelection = Select-BestModelFile -Candidates $candidates -HardwareProfile $hardware
-    Save-Json -InputObject $modelSelection -Path (Join-Path $root 'state\model-selection.json')
-
     $backendInstall = Install-Backend -ReleaseAsset $backendRelease
-    $modelInstall = Install-Model -ModelSelection $modelSelection
-    Save-Json -InputObject ([pscustomobject]@{ Backend = $backendInstall; Model = $modelInstall }) -Path (Join-Path $root 'state\install-manifest.json')
+    $failures = @()
+    $validation = $null
+    foreach ($candidate in $candidates) {
+        $modelInstall = $null
+        try {
+            $modelSelection = Select-BestModelFile -Candidates @($candidate) -HardwareProfile $hardware
+            Save-Json -InputObject $modelSelection -Path (Join-Path $root 'state\model-selection.json')
+            $modelInstall = Install-Model -ModelSelection $modelSelection
+            Save-Json -InputObject ([pscustomobject]@{ Backend = $backendInstall; Model = $modelInstall }) -Path (Join-Path $root 'state\install-manifest.json')
 
-    $config = New-RuntimeConfig -HardwareProfile $hardware -BackendExe $backendInstall.BackendExe -ModelPath $modelInstall.ModelPath -Port $Port
-    $config = Invoke-LocalAITune -RuntimeConfig $config -HardwareProfile $hardware
-    $validation = Invoke-LocalAIValidation -RuntimeConfig $config
-    Save-Json -InputObject $validation -Path (Join-Path $root 'reports\validation-latest.json')
+            $config = New-RuntimeConfig -HardwareProfile $hardware -BackendExe $backendInstall.BackendExe -ModelPath $modelInstall.ModelPath -Port $Port
+            $config = Invoke-LocalAITune -RuntimeConfig $config -HardwareProfile $hardware
+            $validation = Invoke-LocalAIValidation -RuntimeConfig $config
+            Save-Json -InputObject $validation -Path (Join-Path $root 'reports\validation-latest.json')
+            break
+        } catch {
+            $failure = [pscustomobject]@{
+                ModelId = $candidate.ModelId
+                Error = $_.Exception.Message
+                Timestamp = (Get-Date).ToString('o')
+            }
+            $failures += $failure
+            Save-Json -InputObject $failures -Path (Join-Path $root 'state\model-validation-failures.json')
+            Write-Log -Level 'WARN' -Message ("Model candidate failed validation: {0}: {1}" -f $candidate.ModelId, $_.Exception.Message)
+            if ($modelInstall -and $modelInstall.ModelPath -and (Test-Path -LiteralPath $modelInstall.ModelPath)) {
+                $modelDir = Split-Path -Parent $modelInstall.ModelPath
+                if ($modelDir.StartsWith((Join-Path $root 'models'), [StringComparison]::OrdinalIgnoreCase)) {
+                    Remove-Item -LiteralPath $modelDir -Recurse -Force -ErrorAction SilentlyContinue
+                }
+            }
+        }
+    }
+    if (-not $validation) {
+        throw ("No live-discovered GGUF model validated successfully. Failures: {0}" -f (($failures | ForEach-Object { $_.ModelId + '=' + $_.Error }) -join '; '))
+    }
 
     Write-FinalManifest
 } catch {

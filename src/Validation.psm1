@@ -12,9 +12,15 @@ function Start-LocalAIServerProcess {
 }
 
 function Wait-LocalAIHealth {
-    param([int]$Port = 8080, [int]$TimeoutSec = 120)
+    param([int]$Port = 8080, [int]$TimeoutSec = 120, $Process)
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     do {
+        if ($Process) {
+            try { $Process.Refresh() } catch {}
+            if ($Process.HasExited) {
+                throw "Local AI server exited before becoming healthy. ExitCode=$($Process.ExitCode)"
+            }
+        }
         try {
             $models = Invoke-RestMethod -Uri ("http://127.0.0.1:{0}/v1/models" -f $Port) -UseBasicParsing -TimeoutSec 5
             return $models
@@ -36,7 +42,7 @@ function Invoke-LocalAIValidation {
         $proc = Start-LocalAIServerProcess -RuntimeConfig $RuntimeConfig
     }
     try {
-        $health = Wait-LocalAIHealth -Port $RuntimeConfig.Port
+        $health = Wait-LocalAIHealth -Port $RuntimeConfig.Port -Process $proc
         $payload = @{
             model = 'local'
             messages = @(

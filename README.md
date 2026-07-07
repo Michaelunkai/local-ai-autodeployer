@@ -16,6 +16,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "F:\study\AI_ML\AI_and_M
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "F:\study\AI_ML\AI_and_Machine_Learning\Artificial_Intelligence\inference\windows\local-ai-autodeployer\Open-LocalAIInteractive.ps1"
 ```
 
+Non-interactive proof mode:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "F:\study\AI_ML\AI_and_Machine_Learning\Artificial_Intelligence\inference\windows\local-ai-autodeployer\Open-LocalAIInteractive.ps1" -Once "Reply with one sentence confirming interactive local AI works."
+```
+
 ## Safe Checks
 
 ```powershell

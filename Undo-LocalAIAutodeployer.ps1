@@ -6,6 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$legacyParentRoot = Split-Path -Parent $root
 $rulePrefix = 'LocalAI AutoDeployer TCP'
 
 function Test-IsAdmin {
@@ -93,20 +94,26 @@ Invoke-Step -Name 'Restore pre-install active power scheme when rollback evidenc
 }
 
 Invoke-Step -Name 'Delete all generated project state, downloads, runtime, models, logs, and reports' -Action {
-    $targets = @('state','runtime','models','downloads','reports','logs') | ForEach-Object { Join-Path $root $_ }
+    $generatedNames = @('state','runtime','models','downloads','reports','logs')
+    $targets = @()
+    $targets += $generatedNames | ForEach-Object { Join-Path $root $_ }
+    $targets += $generatedNames | ForEach-Object { Join-Path $legacyParentRoot $_ }
     foreach ($target in $targets) {
         if (Test-Path -LiteralPath $target) {
             Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop
         }
     }
-    Get-ChildItem -LiteralPath $root -Recurse -Force -File -ErrorAction SilentlyContinue |
+    Get-ChildItem -LiteralPath $root,$legacyParentRoot -Recurse -Force -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -like '*.partial' -or $_.Name -like '*.tmp' -or $_.Name -like '*.download' } |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
 }
 
 Invoke-Step -Name 'Verify cleanup left no generated payload folders' -Action {
-    $leftovers = @('state','runtime','models','downloads','reports','logs') |
-        ForEach-Object { Join-Path $root $_ } |
+    $generatedNames = @('state','runtime','models','downloads','reports','logs')
+    $leftovers = @()
+    $leftovers += $generatedNames | ForEach-Object { Join-Path $root $_ }
+    $leftovers += $generatedNames | ForEach-Object { Join-Path $legacyParentRoot $_ }
+    $leftovers = $leftovers |
         Where-Object { Test-Path -LiteralPath $_ }
     if ($leftovers) {
         throw ("Cleanup leftovers remain: {0}" -f ($leftovers -join ', '))

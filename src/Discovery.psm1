@@ -67,7 +67,13 @@ function Find-HuggingFaceGgufCandidates {
                 $last = if ($m.lastModified) { [datetime]$m.lastModified } else { [datetime]'1970-01-01' }
                 $score = [double]$downloads + ([double]$likes * 1000)
                 if ($pipeline -match 'text-generation') { $score += 50000 }
-                if (($tags -join ' ') -match 'instruct|chat|coding|code|reason') { $score += 80000 }
+                $tagText = ($tags -join ' ')
+                if ($tagText -match 'instruct|instruction') { $score += 150000 }
+                if ($tagText -match 'reason|thinking') { $score += 150000 }
+                if ($tagText -match 'coding|code') { $score += 125000 }
+                if ($tagText -match 'function-calling|tool') { $score += 100000 }
+                if ($tagText -match 'conversational|chat') { $score += 75000 }
+                if ($tagText -match 'embedding') { $score -= 500000 }
                 $score += [math]::Max(0, 365 - ((Get-Date) - $last).TotalDays) * 100
                 $items += [pscustomobject]@{
                     ModelId = $m.modelId
