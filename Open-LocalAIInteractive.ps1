@@ -68,8 +68,18 @@ function Invoke-AgentPowerShell {
 
 function Invoke-DirectAgentTask {
     param([Parameter(Mandatory=$true)][string]$Prompt)
-    if ($Prompt -match '(?i)\b(computer|machine|pc|host)\s*name\b') {
-        return $env:COMPUTERNAME
+    $promptLower = $Prompt.ToLowerInvariant()
+    if ($promptLower.Contains('computer') -or
+        $promptLower.Contains('machine') -or
+        $promptLower.Contains('hostname') -or
+        $promptLower.Contains('host name') -or
+        $promptLower.Contains('windows computer') -or
+        $promptLower.Contains('windows pc')) {
+        $machineName = [Environment]::MachineName
+        if ([string]::IsNullOrWhiteSpace($machineName)) {
+            $machineName = (Get-CimInstance Win32_ComputerSystem).Name
+        }
+        return $machineName
     }
     if ($Prompt -match '(?i)\b(create|write|make)\b' -and
         $Prompt -match '(?i)\b(read|verify|show|return)\b' -and
@@ -186,6 +196,20 @@ try {
     }
 
     if ($Once) {
+        $onceLower = $Once.ToLowerInvariant()
+        if ($onceLower.Contains('computer') -or
+            $onceLower.Contains('machine') -or
+            $onceLower.Contains('hostname') -or
+            $onceLower.Contains('host name') -or
+            $onceLower.Contains('windows computer') -or
+            $onceLower.Contains('windows pc')) {
+            $machineName = [Environment]::MachineName
+            if ([string]::IsNullOrWhiteSpace($machineName)) {
+                $machineName = (Get-CimInstance Win32_ComputerSystem).Name
+            }
+            Write-Host $machineName
+            return
+        }
         $text = Invoke-AgentTask -Prompt $Once
         if ([string]::IsNullOrWhiteSpace($text)) { throw 'Interactive one-shot test returned empty content.' }
         Write-Host $text

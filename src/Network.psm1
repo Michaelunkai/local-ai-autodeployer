@@ -20,20 +20,29 @@ function Enable-LocalAIFirewallRule {
     param([int]$Port = 8080, [switch]$SkipMutation)
     $name = "LocalAI AutoDeployer TCP $Port"
     if ($SkipMutation) { return [pscustomobject]@{ RuleName = $name; Mutated = $false } }
+    $netSecurityAvailable = $false
     try {
-        $existing = Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue
-        if ($existing) { Remove-NetFirewallRule -DisplayName $name -ErrorAction Stop }
-        New-NetFirewallRule -DisplayName $name -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Domain,Private,Public -ErrorAction Stop | Out-Null
-        return [pscustomobject]@{ RuleName = $name; Mutated = $true; Port = $Port; Method = 'NetSecurity' }
+        $class = Get-CimClass -Namespace root/standardcimv2 -ClassName MSFT_NetFirewallRule -ErrorAction Stop
+        $netSecurityAvailable = $null -ne $class
     } catch {
-        Write-Log -Level 'WARN' -Message ("NetSecurity firewall cmdlets failed for {0}: {1}. Falling back to netsh." -f $name, $_.Exception.Message)
-        & netsh advfirewall firewall delete rule name="$name" protocol=TCP localport=$Port | Out-Null
-        $output = & netsh advfirewall firewall add rule name="$name" dir=in action=allow protocol=TCP localport=$Port profile=domain,private,public enable=yes 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            throw ("netsh firewall fallback failed for {0}: {1}" -f $name, ($output -join "`n"))
-        }
-        return [pscustomobject]@{ RuleName = $name; Mutated = $true; Port = $Port; Method = 'netsh' }
+        $netSecurityAvailable = $false
     }
+    if ($netSecurityAvailable) {
+        try {
+            $existing = Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue
+            if ($existing) { Remove-NetFirewallRule -DisplayName $name -ErrorAction Stop }
+            New-NetFirewallRule -DisplayName $name -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Domain,Private,Public -ErrorAction Stop | Out-Null
+            return [pscustomobject]@{ RuleName = $name; Mutated = $true; Port = $Port; Method = 'NetSecurity' }
+        } catch {
+            Write-Log -Level 'INFO' -Message ("Using netsh firewall path for {0} because NetSecurity was unavailable: {1}" -f $name, $_.Exception.Message)
+        }
+    }
+    & netsh advfirewall firewall delete rule name="$name" protocol=TCP localport=$Port | Out-Null
+    $output = & netsh advfirewall firewall add rule name="$name" dir=in action=allow protocol=TCP localport=$Port profile=domain,private,public enable=yes 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw ("netsh firewall rule creation failed for {0}: {1}" -f $name, ($output -join "`n"))
+    }
+    return [pscustomobject]@{ RuleName = $name; Mutated = $true; Port = $Port; Method = 'netsh' }
 }
 
 function Test-ExternalListener {

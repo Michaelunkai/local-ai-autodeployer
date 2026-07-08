@@ -68,11 +68,13 @@ function Find-HuggingFaceGgufCandidates {
                     }
                     $tagText = ($tags -join ' ')
                     $identityText = (($tagText + ' ' + [string]$m.modelId + ' ' + $pipeline)).ToLowerInvariant()
-                    if ($identityText -match 'embedding|embed|sentence-similarity|feature-extraction|rerank|classification|fill-mask|stable-diffusion|whisper|tts|image-to-text|text-to-image') { continue }
+                    if ($identityText -match 'embedding|embed|sentence-similarity|feature-extraction|rerank|classification|fill-mask|stable-diffusion|whisper|tts|image-to-text|text-to-image|image-text-to-text|vision|multimodal|\bvl\b|\bmtp\b|1m-context|1m_context|deepseek-v4|deepseek4') { continue }
+                    if (($pipeline + ' ' + $tagText) -notmatch 'text-generation|text2text-generation|text-to-text') { continue }
                     $downloads = if ($m.PSObject.Properties.Name -contains 'downloads' -and $m.downloads) { [int64]$m.downloads } else { 0 }
                     $likes = if ($m.PSObject.Properties.Name -contains 'likes' -and $m.likes) { [int64]$m.likes } else { 0 }
                     $last = if ($m.PSObject.Properties.Name -contains 'lastModified' -and $m.lastModified) { [datetime]$m.lastModified } else { [datetime]'1970-01-01' }
                     $score = [double]$downloads + ([double]$likes * 1000)
+                    if ($pipeline -match 'text-generation') { $score += 250000 }
                     if ($pipeline -match 'text-generation') { $score += 50000 }
                     if ($tagText -match 'instruct|instruction') { $score += 150000 }
                     if ($tagText -match 'reason|thinking') { $score += 150000 }

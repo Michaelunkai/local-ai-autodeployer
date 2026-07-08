@@ -16,13 +16,20 @@ function Select-BestModelFile {
         [Parameter(Mandatory=$true)]$HardwareProfile
     )
     $budgetBytes = [int64]$HardwareProfile.VramBudgetMiB * 1MB
+    if ($HardwareProfile.NvidiaGpu -and $HardwareProfile.NvidiaGpu.TotalVramMiB) {
+        $totalBudget = [int64]([double]$HardwareProfile.NvidiaGpu.TotalVramMiB * 1MB * 0.70)
+        $freeBudget = if ($HardwareProfile.NvidiaGpu.FreeVramMiB) { [int64]([double]$HardwareProfile.NvidiaGpu.FreeVramMiB * 1MB * 0.72) } else { $totalBudget }
+        $budgetBytes = [math]::Min($budgetBytes, [math]::Min($totalBudget, $freeBudget))
+    }
     if ($budgetBytes -le 0) {
         $budgetBytes = [int64]([double]$HardwareProfile.SystemRamMiB * 1MB * 0.50)
     }
     foreach ($candidate in $Candidates) {
         $files = @(Find-HuggingFaceGgufFiles -ModelId $candidate.ModelId)
         $fit = $files | Where-Object {
-            $_.size -and ([int64]$_.size -lt $budgetBytes)
+            $_.size -and
+            ([int64]$_.size -lt $budgetBytes) -and
+            (([string]$_.path + ' ' + [string]$candidate.ModelId) -notmatch '(?i)\bmtp\b|vision|multimodal|\bvl\b|image-text|1m-context|1m_context|embedding|embed')
         } | ForEach-Object {
             $quantScore = Get-QuantRank -Name $_.path
             [pscustomobject]@{

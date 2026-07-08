@@ -66,8 +66,14 @@ try {
     $validation = $null
     foreach ($candidate in $candidates) {
         $modelInstall = $null
+        $modelSelection = $null
         try {
             $modelSelection = Select-BestModelFile -Candidates @($candidate) -HardwareProfile $hardware
+        } catch {
+            Write-Log -Level 'INFO' -Message ("Skipping model candidate before download: {0}: {1}" -f $candidate.ModelId, $_.Exception.Message)
+            continue
+        }
+        try {
             Save-Json -InputObject $modelSelection -Path (Join-Path $root 'state\model-selection.json')
             $modelInstall = Install-Model -ModelSelection $modelSelection
             Save-Json -InputObject ([pscustomobject]@{ Backend = $backendInstall; Model = $modelInstall }) -Path (Join-Path $root 'state\install-manifest.json')
